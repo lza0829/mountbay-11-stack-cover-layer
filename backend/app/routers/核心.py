@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.db import 连接
+from app.db import 连接, 写事务
+from app.modules import tip_11_stack_cover_layer as 叠11
 
 api = APIRouter()
 
@@ -81,8 +82,12 @@ def 演示入册(body: 名空间入 | None = None):
 @api.get("/挂载账")
 def 挂载列表():
     with 连接() as c:
-        rows = c.execute("SELECT * FROM 挂载账 ORDER BY 申请时 DESC").fetchall()
-    return [行(r) for r in rows]
+        rows = [行(r) for r in c.execute("SELECT * FROM 挂载账 ORDER BY 申请时 DESC").fetchall()]
+        徽 = 叠11.徽标映射(c)
+    # 层徽标与核证返回形态同源（派生自层叠清单），挂载账/传播台同改
+    for r in rows:
+        r["层徽标"] = 徽.get(r["挂载号"], "")
+    return rows
 
 
 @api.post("/演示/申请挂载")
@@ -171,7 +176,7 @@ def 释放忙点(busy_id: str):
 
 @api.post("/mnt/{mount_id}/umount")
 def 卸载(mount_id: str):
-    with 连接() as c:
+    with 写事务() as c:
         m = c.execute("SELECT * FROM 挂载账 WHERE 挂载号=?", (mount_id,)).fetchone()
         if not m:
             raise HTTPException(404, "挂载不存在")
@@ -183,11 +188,26 @@ def 卸载(mount_id: str):
         ).fetchone()["n"]
         if busy:
             raise HTTPException(409, f"忙点占用中({busy})，拒绝卸载")
+        # 叠挂层卸载走裁决链：仅顶层可卸，层序账同票刷新重算哈希
+        layer = c.execute(
+            "SELECT * FROM 层叠清单 WHERE 挂载号=?", (mount_id,)
+        ).fetchone()
+        if layer:
+            顶 = c.execute(
+                "SELECT * FROM 层叠清单 WHERE 目标键=? ORDER BY 层位 DESC LIMIT 1",
+                (layer["目标键"],),
+            ).fetchone()
+            if 顶["层号"] != layer["层号"]:
+                raise HTTPException(
+                    409,
+                    f"叠挂目标 {layer['目标键']} 上 {layer['层序']} 非顶层，须先卸 {顶['层序']}",
+                )
+            c.execute("DELETE FROM 层叠清单 WHERE 层号=?", (layer["层号"],))
+            叠11.刷新层序账(c, layer["目标键"])
         c.execute(
             "UPDATE 挂载账 SET 状态='已卸', 卸载时=? WHERE 挂载号=?",
             (此刻(), mount_id),
         )
-        c.commit()
         r = c.execute("SELECT * FROM 挂载账 WHERE 挂载号=?", (mount_id,)).fetchone()
     return 行(r)
 
@@ -198,6 +218,27 @@ def 载界验():
         mounts = [行(r) for r in c.execute("SELECT * FROM 挂载账").fetchall()]
         busy = [行(r) for r in c.execute("SELECT * FROM 忙点闸 WHERE 状态='占用'").fetchall()]
         ns = [行(r) for r in c.execute("SELECT * FROM 名空间册").fetchall()]
+        # 叠挂段：按目标键展示钉死臂返回形态，漂移（STACK_DRIFT）即整体验收不过
+        叠挂 = []
+        for k in [
+            r["目标键"]
+            for r in c.execute(
+                "SELECT 目标键 FROM 层序账 UNION SELECT 目标键 FROM 层叠清单 ORDER BY 1"
+            ).fetchall()
+        ]:
+            v = 叠11.核证(c, k)
+            叠挂.append(
+                {
+                    "目标键": k,
+                    "臂": v["臂"],
+                    "返回形态": {"形态": v["形态"], "行数": v["行数"]},
+                    "层序世代": v["层序世代"],
+                    "内容哈希": v["内容哈希"],
+                    "valid": v["valid"],
+                    "错码": v["错码"],
+                    "差异": v["差异"],
+                }
+            )
     active = [m for m in mounts if m["状态"] == "已挂"]
     issues = []
     for m in active:
@@ -208,12 +249,21 @@ def 载界验():
         if m["状态"] == "已挂" and m["挂载号"] in busy_ids:
             # 有忙点是合法态，仅记录
             pass
-    ok = len(ns) >= 1 and len(active) + sum(1 for m in mounts if m["状态"] == "已卸") >= 1 and not issues
+    叠挂好 = all(x["valid"] for x in 叠挂)
+    ok = (
+        len(ns) >= 1
+        and len(active) + sum(1 for m in mounts if m["状态"] == "已卸") >= 1
+        and not issues
+        and 叠挂好
+    )
     return {
         "valid": ok,
         "名空间数": len(ns),
         "已挂数": len(active),
         "忙点数": len(busy),
-        "说明": "名空间、挂载与忙点账可对上；忙点占用时卸载应被拒绝。" if ok else "缺演示链路或传播非法",
+        "说明": "名空间、挂载与忙点账可对上；忙点占用时卸载应被拒绝；叠挂层序哈希对拍通过。"
+        if ok
+        else "缺演示链路、传播非法，或叠挂层序漂移（STACK_DRIFT）",
         "issues": issues,
+        "叠挂": 叠挂,
     }

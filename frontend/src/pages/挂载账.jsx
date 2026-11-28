@@ -36,7 +36,7 @@ export default function 挂载账() {
       <div className="行"><button className="主钮" onClick={申请}>申请演示挂载</button></div>
       {err && <p className="bad">{err}</p>}
       <table className="表">
-        <thead><tr><th>挂载号</th><th>名空间</th><th>源</th><th>目标</th><th>传播</th><th>状态</th></tr></thead>
+        <thead><tr><th>挂载号</th><th>名空间</th><th>源</th><th>目标</th><th>层徽标</th><th>传播</th><th>状态</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.挂载号}>
@@ -44,6 +44,11 @@ export default function 挂载账() {
               <td className="path">{r.名空间键}</td>
               <td className="path">{r.源路径}</td>
               <td className="path">{r.目标路径}</td>
+              <td>
+                {r.层徽标
+                  ? <span className={`徽${r.层徽标.startsWith("胜者") ? " 胜" : ""}`}>{r.层徽标}</span>
+                  : "—"}
+              </td>
               <td>{r.传播}</td>
               <td>{r.状态}</td>
             </tr>

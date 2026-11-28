@@ -157,3 +157,29 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: rgba(14, 22, 24, 0.55);
 }
 .格 b { display: block; font-size: 1.4rem; font-family: var(--display); color: var(--path); }
+
+.徽 {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--teal);
+  color: var(--foam);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.徽.胜 { border-color: var(--path); color: var(--path); }
+input {
+  font: inherit;
+  color: var(--ink);
+  background: #101b1e;
+  border: 1px solid #355048;
+  border-radius: 9px;
+  padding: 0.5rem 0.8rem;
+}
+code {
+  font-family: var(--mono);
+  color: var(--foam);
+  font-size: 0.85rem;
+}
+a.钮 { text-decoration: none; display: inline-block; }

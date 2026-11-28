@@ -20,12 +20,17 @@ export default function 传播台() {
       <p>对已挂条目切换 private / shared / slave。</p>
       {err && <p className="bad">{err}</p>}
       <table className="表">
-        <thead><tr><th>挂载号</th><th>目标</th><th>当前传播</th><th>操作</th></tr></thead>
+        <thead><tr><th>挂载号</th><th>目标</th><th>层徽标</th><th>当前传播</th><th>操作</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.挂载号}>
               <td className="path">{r.挂载号}</td>
               <td className="path">{r.目标路径}</td>
+              <td>
+                {r.层徽标
+                  ? <span className={`徽${r.层徽标.startsWith("胜者") ? " 胜" : ""}`}>{r.层徽标}</span>
+                  : "—"}
+              </td>
               <td>{r.传播}</td>
               <td className="行">
                 {["private", "shared", "slave"].map((p) => (

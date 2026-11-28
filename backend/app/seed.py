@@ -11,7 +11,6 @@ STUBS = [
     "延迟卸载",
     "挂载命名冲突",
     "根转移可见性",
-    "叠挂覆盖裁决",
     "传播涟漪拒卸",
     "名空间冻结写闸",
     "挂载快照钉",
@@ -54,6 +53,33 @@ CREATE TABLE IF NOT EXISTS 空桩 (
   名 TEXT PRIMARY KEY,
   状态 TEXT NOT NULL DEFAULT '空桩'
 );
+-- tip_11 叠挂覆盖裁决：层叠清单表为唯一真相源（钉死臂 layer_list）
+CREATE TABLE IF NOT EXISTS 层叠清单 (
+  层号 TEXT PRIMARY KEY,
+  目标键 TEXT NOT NULL,
+  名空间键 TEXT NOT NULL,
+  挂载号 TEXT NOT NULL,
+  源路径 TEXT NOT NULL,
+  层序 TEXT NOT NULL,
+  层位 INTEGER NOT NULL,
+  入叠时 TEXT NOT NULL,
+  UNIQUE(目标键, 层序),
+  UNIQUE(目标键, 层位)
+);
+CREATE TABLE IF NOT EXISTS 层序账 (
+  目标键 TEXT PRIMARY KEY,
+  臂 TEXT NOT NULL,
+  层序世代 INTEGER NOT NULL,
+  层数 INTEGER NOT NULL,
+  内容哈希 TEXT NOT NULL,
+  刷新时 TEXT NOT NULL
+);
+-- 陷阱实体：正常链路绝不写入；一旦被并写即双真相 STACK_DRIFT
+CREATE TABLE IF NOT EXISTS 胜者键影 (
+  目标键 TEXT PRIMARY KEY,
+  胜者挂载号 TEXT NOT NULL,
+  写入时 TEXT NOT NULL
+);
 """
 
 
@@ -62,4 +88,6 @@ def 初始化库() -> None:
         c.executescript(建表)
         for n in STUBS:
             c.execute("INSERT OR IGNORE INTO 空桩(名) VALUES (?)", (n,))
+        # 叠挂覆盖裁决已落为 tip_11_stack_cover_layer，不再是空桩
+        c.execute("DELETE FROM 空桩 WHERE 名='叠挂覆盖裁决'")
         c.commit()
